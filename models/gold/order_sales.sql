@@ -13,6 +13,7 @@ MODEL (
     order_status TEXT,
     is_cancelled INTEGER,
     customer_id INTEGER,
+    customer_lifetime_orders INTEGER,
     customer_segment TEXT,
     country TEXT,
     product_id INTEGER,
@@ -29,6 +30,7 @@ MODEL (
     order_status = 'Order status: Delivered, Shipped or Cancelled',
     is_cancelled = '1 if the order was cancelled, else 0',
     customer_id = 'Customer who placed the order',
+    customer_lifetime_orders = 'Number of non-cancelled orders this customer has placed in total (same value on every row of the customer); used by repeat_customer_rate',
     customer_segment = 'Customer segment: Consumer, Corporate or Small Business',
     country = 'Customer country',
     product_id = 'Product ordered',
@@ -41,7 +43,7 @@ MODEL (
   ),
   assertions (
     unique_values(columns := (order_id)),
-    not_null(columns := (order_id, order_date, customer_id, product_id, customer_segment, category)),
+    not_null(columns := (order_id, order_date, customer_id, customer_lifetime_orders, product_id, customer_segment, category)),
     accepted_range(column := net_revenue, min_v := 0),
     number_of_rows(threshold := 1),
     assert_order_sales_row_count_matches_orders
@@ -54,6 +56,7 @@ SELECT
   o.order_status::TEXT AS order_status,
   (CASE WHEN o.order_status = 'Cancelled' THEN 1 ELSE 0 END)::INTEGER AS is_cancelled,
   o.customer_id::INTEGER AS customer_id,
+  (SUM(CASE WHEN o.order_status = 'Cancelled' THEN 0 ELSE 1 END) OVER (PARTITION BY o.customer_id))::INTEGER AS customer_lifetime_orders,
   c.segment::TEXT AS customer_segment,
   c.country::TEXT AS country,
   o.product_id::INTEGER AS product_id,

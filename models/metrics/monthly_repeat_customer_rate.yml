@@ -1,0 +1,11 @@
+kind: metric
+name: monthly_repeat_customer_rate
+owner: akshaychametmdcio
+measure: order_sales.repeat_customer_rate
+ts: order_sales.order_date
+granularity: month
+dimensions:
+  - name: customer_segment
+    ref: order_sales.customer_segment
+description: Share of that month's customers who have 2 or more non-cancelled orders in total, sliceable by customer segment.
+tags: [customers, retention, monthly]

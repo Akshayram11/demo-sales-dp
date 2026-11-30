@@ -19,6 +19,6 @@ test_order_sales_net_revenue_and_cancelled:
     query:
       partial: true
       rows:
-        - {order_id: 1, is_cancelled: 0, customer_segment: Consumer, category: Electronics, net_revenue: 90.00}
-        - {order_id: 2, is_cancelled: 1, customer_segment: Consumer, category: Electronics, net_revenue: 0.00}
-        - {order_id: 3, is_cancelled: 0, customer_segment: Corporate, category: Sports, net_revenue: 20.00}
+        - {order_id: 1, is_cancelled: 0, customer_lifetime_orders: 1, customer_segment: Consumer, category: Electronics, net_revenue: 90.00}
+        - {order_id: 2, is_cancelled: 1, customer_lifetime_orders: 1, customer_segment: Consumer, category: Electronics, net_revenue: 0.00}
+        - {order_id: 3, is_cancelled: 0, customer_lifetime_orders: 1, customer_segment: Corporate, category: Sports, net_revenue: 20.00}

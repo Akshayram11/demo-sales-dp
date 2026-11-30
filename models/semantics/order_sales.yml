@@ -77,6 +77,13 @@ dimensions:
     ai_context:
       synonyms: [customer, buyer id]
     tags: [identifier, customer]
+  - name: customer_lifetime_orders
+    description: Non-cancelled orders the customer has placed in total (same on every row of the customer; used by repeat_customer_rate)
+    ai_context:
+      synonyms: [orders per customer, customer order count]
+      caveats:
+        - Lifetime count, not limited to the queried period. Do not sum it; use repeat_customer_rate or repeat_customers.
+    tags: [numeric, customer]
   - name: customer_segment
     description: Customer segment (Consumer, Corporate, Small Business)
     behavior:
@@ -225,3 +232,29 @@ measures:
       caveats:
         - Ratio between 0 and 1; never sum it across rows.
     tags: [orders, ratio, cancellation]
+  - name: repeat_customers
+    type: count_distinct
+    expression: "CASE WHEN {order_sales.customer_lifetime_orders} >= 2 THEN {order_sales.customer_id} END"
+    description: Customers with 2 or more non-cancelled orders (lifetime) among the customers in scope
+    behavior:
+      type: simple
+    ai_context:
+      synonyms: [returning customers, repeat buyers]
+      caveats:
+        - Component of repeat_customer_rate. Distinct count, not additive across slices.
+    tags: [customers, retention]
+  - name: repeat_customer_rate
+    type: number
+    expression: "COUNT(DISTINCT CASE WHEN {order_sales.customer_lifetime_orders} >= 2 THEN {order_sales.customer_id} END) * 1.0 / NULLIF(COUNT(DISTINCT {order_sales.customer_id}), 0)"
+    description: Share of customers (in scope) who have 2 or more non-cancelled orders in total (0-1). Denominator is all customers in scope, including customers whose orders were all cancelled.
+    behavior:
+      type: ratio
+      numerator: repeat_customers
+      denominator: unique_customers
+    ai_context:
+      synonyms: [repeat rate, repeat purchase rate, returning customer rate, retention rate]
+      instructions: Repeat status uses each customer's lifetime non-cancelled orders; slicing by month or category changes which customers are in scope, not how repeat status is decided.
+      caveats:
+        - Ratio between 0 and 1; never sum or average it across rows.
+        - Customers with no order in the sliced period are not in the denominator.
+    tags: [customers, ratio, retention]
