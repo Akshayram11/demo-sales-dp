@@ -8,3 +8,9 @@ node_modules/
 *.duckdb
 *.db
 .vulcan/
+# Vulcan
+.cache/
+.logs/
+.env.local
+.env.*.local
+.DS_Store

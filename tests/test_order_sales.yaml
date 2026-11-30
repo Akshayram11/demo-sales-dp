@@ -1,0 +1,24 @@
+# Source: design spec > Sections 6, 13 (net_revenue, cancelled orders, joins)
+test_order_sales_net_revenue_and_cancelled:
+  model: analytics.order_sales
+  inputs:
+    raw.orders:
+      rows:
+        - {order_id: 1, customer_id: 10, product_id: 100, order_date: "2026-03-01 10:00:00", quantity: 2, unit_price: 50.00, discount_pct: 10, order_status: Delivered}
+        - {order_id: 2, customer_id: 10, product_id: 100, order_date: "2026-03-02 11:00:00", quantity: 3, unit_price: 50.00, discount_pct: 0, order_status: Cancelled}
+        - {order_id: 3, customer_id: 11, product_id: 101, order_date: "2026-03-03 12:00:00", quantity: 1, unit_price: 20.00, discount_pct: 0, order_status: Shipped}
+    raw.customers:
+      rows:
+        - {customer_id: 10, name: "Test One", email: "one@example.com", segment: Consumer, country: India, signup_date: "2025-12-01"}
+        - {customer_id: 11, name: "Test Two", email: "two@example.com", segment: Corporate, country: Germany, signup_date: "2025-12-02"}
+    raw.products:
+      rows:
+        - {product_id: 100, product_name: "Smart Watch", category: Electronics, list_price: 50.00}
+        - {product_id: 101, product_name: "Yoga Mat", category: Sports, list_price: 20.00}
+  outputs:
+    query:
+      partial: true
+      rows:
+        - {order_id: 1, is_cancelled: 0, customer_segment: Consumer, category: Electronics, net_revenue: 90.00}
+        - {order_id: 2, is_cancelled: 1, customer_segment: Consumer, category: Electronics, net_revenue: 0.00}
+        - {order_id: 3, is_cancelled: 0, customer_segment: Corporate, category: Sports, net_revenue: 20.00}

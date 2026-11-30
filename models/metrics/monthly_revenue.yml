@@ -1,0 +1,11 @@
+kind: metric
+name: monthly_revenue
+owner: akshaychametmdcio
+measure: order_sales.total_revenue
+ts: order_sales.order_date
+granularity: month
+dimensions:
+  - name: customer_segment
+    ref: order_sales.customer_segment
+description: Net revenue per month, sliceable by customer segment.
+tags: [revenue, monthly]

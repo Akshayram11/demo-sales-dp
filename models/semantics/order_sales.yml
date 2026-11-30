@@ -1,0 +1,227 @@
+# Source: design spec > Sections 5, 6, 15.5, 15.6
+kind: semantic
+name: order_sales
+depends_on: analytics.order_sales
+owner: akshaychametmdcio
+description: >
+  Demo e-commerce orders (synthetic), one row per order, enriched with customer segment / country and
+  product category. Revenue, order, customer and cancellation measures.
+
+ai_context:
+  instructions:
+    - One row is one order. Use total_revenue for money questions (cancelled orders already count as 0 revenue).
+    - Use total_orders for volume, avg_order_value for basket size and cancellation_rate for the share of cancelled orders.
+    - order_date is the time dimension; slice by category, customer_segment, country or order_status.
+  synonyms:
+    - e-commerce sales
+    - online orders
+    - demo store sales
+  examples:
+    - description: revenue by product category
+      format: sql
+      query: |
+        SELECT order_sales.category, MEASURE(order_sales.total_revenue)
+        FROM order_sales
+        GROUP BY 1;
+    - description: orders and cancellation rate by country
+      format: sql
+      query: |
+        SELECT order_sales.country, MEASURE(order_sales.total_orders), MEASURE(order_sales.cancellation_rate)
+        FROM order_sales
+        GROUP BY 1;
+    - description: unique customers by segment
+      format: sql
+      query: |
+        SELECT order_sales.customer_segment, MEASURE(order_sales.unique_customers)
+        FROM order_sales
+        GROUP BY 1;
+tags:
+  - ecommerce
+  - sales
+  - orders
+  - demo
+
+dimensions:
+  - name: order_id
+    description: Unique order identifier (grain of the model)
+    behavior:
+      type: identifier
+    ai_context:
+      synonyms: [order number, order key]
+      caveats:
+        - Do not group by order_id for summaries; it returns one row per order.
+    tags: [identifier, order]
+  - name: order_date
+    description: Timestamp when the order was placed (time dimension)
+    ai_context:
+      synonyms: [order time, purchase date, date]
+      caveats:
+        - Group by a day, week or month bucket, not the raw timestamp.
+    tags: [time, order]
+  - name: order_status
+    description: Order status (Delivered, Shipped, Cancelled)
+    behavior:
+      type: categorical
+    ai_context:
+      synonyms: [status, fulfilment status]
+    tags: [categorical, status]
+  - name: is_cancelled
+    description: 1 if the order was cancelled, else 0 (used by cancelled_orders)
+    ai_context:
+      synonyms: [cancelled flag]
+    tags: [flag, status]
+  - name: customer_id
+    description: Customer who placed the order
+    behavior:
+      type: identifier
+    ai_context:
+      synonyms: [customer, buyer id]
+    tags: [identifier, customer]
+  - name: customer_segment
+    description: Customer segment (Consumer, Corporate, Small Business)
+    behavior:
+      type: categorical
+    ai_context:
+      synonyms: [segment, customer type, tier]
+    tags: [categorical, customer]
+  - name: country
+    description: Customer country
+    behavior:
+      type: categorical
+    ai_context:
+      synonyms: [market, region, customer country]
+    tags: [categorical, geography]
+  - name: product_id
+    description: Product ordered
+    behavior:
+      type: identifier
+    ai_context:
+      synonyms: [sku, item id]
+    tags: [identifier, product]
+  - name: product_name
+    description: Product name
+    behavior:
+      type: categorical
+    ai_context:
+      synonyms: [product, item]
+    tags: [categorical, product]
+  - name: category
+    description: Product category (Electronics, Home, Fashion, Sports, Books)
+    behavior:
+      type: categorical
+    ai_context:
+      synonyms: [product category, department]
+    tags: [categorical, product]
+  - name: quantity
+    description: Units ordered (aggregated by total_units)
+    ai_context:
+      synonyms: [units, qty]
+    tags: [numeric, volume]
+  - name: unit_price
+    description: Price of one unit at order time
+    ai_context:
+      synonyms: [price]
+      caveats:
+        - Do not sum unit_price; use total_revenue instead.
+    tags: [numeric, price]
+  - name: discount_pct
+    description: Discount percentage applied (0-100)
+    ai_context:
+      synonyms: [discount]
+    tags: [numeric, discount]
+  - name: net_revenue
+    description: quantity x unit_price x (1 - discount_pct / 100); 0 for cancelled orders (aggregated by total_revenue)
+    ai_context:
+      synonyms: [order revenue, sales amount]
+    tags: [numeric, revenue]
+
+measures:
+  - name: total_orders
+    type: count_distinct
+    expression: "{order_sales.order_id}"
+    description: Number of orders (cancelled orders included)
+    behavior:
+      type: flow
+    ai_context:
+      synonyms: [order count, number of orders, orders]
+      examples:
+        - description: how many orders per month
+          format: sql
+          query: |
+            SELECT order_sales.order_date, MEASURE(order_sales.total_orders)
+            FROM order_sales
+            GROUP BY 1;
+    tags: [orders, volume]
+  - name: cancelled_orders
+    type: sum
+    expression: "{order_sales.is_cancelled}"
+    description: Number of cancelled orders
+    behavior:
+      type: flow
+    ai_context:
+      synonyms: [cancellations, cancelled order count]
+      caveats:
+        - Component of cancellation_rate; do not add cancelled_orders across rows to get a rate.
+    tags: [orders, cancellation]
+  - name: unique_customers
+    type: count_distinct
+    expression: "{order_sales.customer_id}"
+    description: Number of distinct customers with at least one order
+    behavior:
+      type: simple
+    ai_context:
+      synonyms: [active customers, buyers, customer count]
+      caveats:
+        - Distinct counts are not additive; do not sum unique_customers across categories or months.
+    tags: [customers, volume]
+  - name: total_units
+    type: sum
+    expression: "{order_sales.quantity}"
+    description: Units ordered (cancelled orders included)
+    behavior:
+      type: flow
+    ai_context:
+      synonyms: [units sold, quantity ordered]
+    tags: [volume, units]
+  - name: total_revenue
+    type: sum
+    expression: "{order_sales.net_revenue}"
+    description: Net revenue after discount; cancelled orders count as 0
+    behavior:
+      type: flow
+    ai_context:
+      synonyms: [revenue, sales, net sales, GMV]
+      examples:
+        - description: revenue by category and segment
+          format: sql
+          query: |
+            SELECT order_sales.category, order_sales.customer_segment, MEASURE(order_sales.total_revenue)
+            FROM order_sales
+            GROUP BY 1, 2;
+    tags: [revenue, financial, headline]
+  - name: avg_order_value
+    type: number
+    expression: "SUM({order_sales.net_revenue}) / NULLIF(COUNT(DISTINCT {order_sales.order_id}), 0)"
+    description: Net revenue divided by number of orders (cancelled orders are in the denominator)
+    behavior:
+      type: ratio
+      numerator: total_revenue
+      denominator: total_orders
+    ai_context:
+      synonyms: [AOV, basket value, average basket]
+      caveats:
+        - Ratio; never sum or average it across rows. Query it at the slice you need.
+    tags: [revenue, ratio, basket]
+  - name: cancellation_rate
+    type: number
+    expression: "SUM({order_sales.is_cancelled}) * 1.0 / NULLIF(COUNT(DISTINCT {order_sales.order_id}), 0)"
+    description: Cancelled orders divided by total orders (0-1)
+    behavior:
+      type: ratio
+      numerator: cancelled_orders
+      denominator: total_orders
+    ai_context:
+      synonyms: [cancel rate, order cancellation share]
+      caveats:
+        - Ratio between 0 and 1; never sum it across rows.
+    tags: [orders, ratio, cancellation]

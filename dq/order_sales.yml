@@ -1,0 +1,80 @@
+# Source: design spec > Section 15 (Data Quality Rules). Thresholds marked [Estimated] in the plan.
+kind: dq
+name: order_sales_dq
+depends_on: analytics.order_sales
+
+profiles:
+  - order_date
+  - category
+  - customer_segment
+  - net_revenue
+
+rules:
+  - row_count >= 1000:
+      name: minimum_order_rows
+      dimension: completeness
+      description: The demo data has 2000 orders; fewer than 1000 means a seed load problem
+  - missing_count(order_date) = 0:
+      name: no_missing_order_date
+      dimension: completeness
+      description: Order date is required
+  - missing_count(customer_segment) = 0:
+      name: no_missing_customer_segment
+      dimension: completeness
+      description: Every order must match a customer
+  - missing_count(category) = 0:
+      name: no_missing_category
+      dimension: completeness
+      description: Every order must match a product
+  - duplicate_count(order_id) = 0:
+      name: unique_order_id
+      dimension: uniqueness
+      description: One row per order
+  - invalid_count(net_revenue) = 0:
+      valid min: 0
+      name: net_revenue_non_negative
+      dimension: validity
+      description: Net revenue must not be negative
+  - invalid_count(discount_pct) = 0:
+      valid min: 0
+      valid max: 100
+      name: discount_between_0_and_100
+      dimension: validity
+      description: Discount percentage must be between 0 and 100
+  - failed rows:
+      name: cancelled_orders_have_zero_revenue
+      dimension: consistency
+      fail query: |
+        SELECT order_id, order_status, net_revenue
+        FROM @this_model
+        WHERE (is_cancelled = 1 AND net_revenue <> 0)
+           OR (is_cancelled = 0 AND net_revenue <= 0)
+      samples limit: 20
+      description: Cancelled orders have zero revenue and all other orders have positive revenue
+  - failed rows:
+      name: no_future_orders
+      dimension: timeliness
+      fail query: |
+        SELECT order_id, order_date
+        FROM @this_model
+        WHERE order_date > CURRENT_TIMESTAMP
+      samples limit: 20
+      description: Orders must not be dated in the future
+  - failed rows:
+      name: expected_categories
+      dimension: conformity
+      fail query: |
+        SELECT order_id, category
+        FROM @this_model
+        WHERE category NOT IN ('Electronics', 'Home', 'Fashion', 'Sports', 'Books')
+      samples limit: 20
+      description: Categories must be one of the five demo categories
+  - failed rows:
+      name: all_categories_and_segments_covered
+      dimension: coverage
+      fail query: |
+        SELECT 'missing_coverage' AS issue_type
+        WHERE (SELECT COUNT(DISTINCT category) FROM @this_model) < 5
+           OR (SELECT COUNT(DISTINCT customer_segment) FROM @this_model) < 3
+      samples limit: 20
+      description: Orders should cover all 5 categories and all 3 customer segments

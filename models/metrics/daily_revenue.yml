@@ -1,0 +1,13 @@
+kind: metric
+name: daily_revenue
+owner: akshaychametmdcio
+measure: order_sales.total_revenue
+ts: order_sales.order_date
+granularity: day
+dimensions:
+  - name: category
+    ref: order_sales.category
+  - name: country
+    ref: order_sales.country
+description: Net revenue per day, sliceable by product category and country.
+tags: [revenue, daily]

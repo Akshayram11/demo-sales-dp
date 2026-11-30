@@ -1,0 +1,81 @@
+name: "demo-ecommerce"
+display_name: "Demo E-commerce"
+tenant: "ai"
+description: "Demo e-commerce data product on synthetic orders, customers and products (Postgres Depot demodb)."
+discoverable: true
+version: "0.1.0"
+alignment: source_aligned
+domain: "ecommerce"
+
+usage_path: ./usage.yml
+agreement_path: ./agreement.md
+
+status: Draft  # Draft | Active
+
+sla:
+  update_frequency:
+    target: 1
+    unit: d
+    monitoring:
+      system: vulcan-scheduler
+
+license:
+  url: ./agreement.md
+
+tags: ["ecommerce", "demo", "synthetic-data", "postgres"]
+terms: []
+
+users:
+  - username: "akshaychametmdcio"
+    github_username: "Akshayram11"
+    email: "295044368+Akshayram11@users.noreply.github.com"
+    type: "OWNER"
+
+notification_targets:
+  - type: console
+    notify_on:
+      - apply_start
+      - apply_end
+      - run_start
+      - run_end
+      - apply_failure
+      - run_failure
+      - audit_failure
+      - dq_start
+      - dq_end
+
+# Gateway: the DataOS Depot `demodb` (PostgreSQL). The Depot holds the credentials.
+gateways:
+  default:
+    connection:
+      type: depot
+      address: dataos://demodb?purpose=rw
+
+model_defaults:
+  dialect: postgres
+  start: 2026-01-01
+  cron: '@daily'
+
+enable_rollup: false
+
+linter:
+  enabled: true
+  rules:
+    - ambiguousorinvalidcolumn
+    - invalidselectstarexpansion
+    - noambiguousprojections
+
+# Used by `vulcan create_deploy_yaml` (see DataOS docs: Vulcan > Configurations > deployment).
+deployment:
+  repo:
+    url: https://github.com/Akshayram11/demo-sales-dp
+    base_dir: demo-sales-dp
+  compute: ai-compute
+  run_as_user: "akshaychametmdcio"
+  engine: postgres   # required because the gateway connection type is `depot`
+
+ignore_patterns:
+  - "*-deploy.yaml"
+  - "domain-resource.yaml"
+  - "local/**"
+  - "dpbs-docs/**"

@@ -1,0 +1,11 @@
+kind: metric
+name: daily_orders
+owner: akshaychametmdcio
+measure: order_sales.total_orders
+ts: order_sales.order_date
+granularity: day
+dimensions:
+  - name: order_status
+    ref: order_sales.order_status
+description: Number of orders per day, sliceable by order status.
+tags: [orders, daily]
